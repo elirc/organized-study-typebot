@@ -6,7 +6,7 @@ Read `01-testing-notes-and-tdd.md` as a practical guide. It is written for a pro
 
 Key testing surfaces in this repo:
 
-- Root Vitest configuration discovers package-level Vitest configs and uses shared global setup [../vitest.config.ts](../vitest.config.ts:1).
+- Root Vitest configuration discovers package-level Vitest configs and uses shared global setup [../vitest.config.ts](../vitest.config.ts:1), but only three packages have such a config. Most unit tests (11 of 14 `*.test.ts`, including the SSRF suites) run on `bun test` via each package's own `test` script [../packages/lib/package.json](../packages/lib/package.json:15).
 - Viewer runtime behavior is tested with Playwright, including a database setup project and authenticated browser state [../apps/viewer/playwright.config.ts](../apps/viewer/playwright.config.ts:1).
 - Public chat runtime has broad API/flow coverage in `apps/viewer/src/test` [../apps/viewer/src/test/chat.spec.ts](../apps/viewer/src/test/chat.spec.ts:35).
 - Security-sensitive SSRF logic has deep unit tests in `packages/lib/src/ssrf` [../packages/lib/src/ssrf/validateHttpReqUrl.test.ts](../packages/lib/src/ssrf/validateHttpReqUrl.test.ts:1).

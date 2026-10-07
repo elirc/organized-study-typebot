@@ -745,6 +745,8 @@ Do not change `NOT_FOUND` unless product/API compatibility explicitly allows it.
 2. Confirm non-expired sessions still work.
 3. Confirm missing sessions still return missing-session behavior.
 
+**Check:** today both cases throw `NOT_FOUND` from the same handler: missing session at `packages/bot-engine/src/api/handleContinueChat.ts:39-43` ("Session not found."), expired session at `:50-58`. Expiry is computed as `session.updatedAt + state.expiryTimeout < Date.now()`, so a session with no `expiryTimeout` never expires. Your tests must cover three sessions: expired, missing, and `expiryTimeout` undefined (still continues). They must tell expired from missing by something other than the HTTP status. Note also that the origin check (`:44-47`) runs *before* the expiry check, so an expired session called from a disallowed origin gets the origin error, not "expired". Seed the test's origin accordingly.
+
 ### What A Mid-Level Engineer Notices
 
 They preserve API compatibility while improving consumer clarity.

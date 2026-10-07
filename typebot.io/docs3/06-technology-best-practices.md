@@ -528,7 +528,7 @@ Effect code reads differently from Promise-based code. `Layer.provide` is depend
 
 ### What Mid-Level/Senior Engineers Should Notice
 
-The RPC route is protected by an Effect HTTP middleware that compares redacted secrets [apps/workflows/src/index.ts](../apps/workflows/src/index.ts:75).
+The RPC route is protected by an Effect HTTP middleware that compares redacted secrets [apps/workflows/src/index.ts](../apps/workflows/src/index.ts:75). Read lines 81-89 closely: `Redacted.make(...)` always returns an object, so the `!rpcSecret` branch can never fire. A missing header is rejected only because the equivalence check then compares `undefined` to the expected secret. And `Redacted.makeEquivalence(Equivalence.String)` is ordinary string equality, not a constant-time compare. `Redacted` protects secrets from *logging*, not from timing.
 
 ### How to Reuse This Pattern
 
@@ -544,7 +544,7 @@ When adding workflow behavior, define a service/workflow layer, add it to `Workf
 
 - "The workflow server uses Effect layers for dependency injection and runtime assembly."
 - "RPC handlers are exposed through Effect's HTTP/RPC stack."
-- "Auth middleware uses redacted secret comparison."
+- "Auth middleware uses redacted secret comparison. `Redacted` keeps the secret out of logs; it does not make the comparison constant-time (`apps/workflows/src/index.ts:81-89`)."
 
 ### Practice Tasks
 
@@ -569,11 +569,11 @@ Viewer has Playwright API/e2e tests for chat behavior [apps/viewer/src/test/chat
 The chat test seeds typebots, calls public and preview chat endpoints, and verifies response plus database side effect [apps/viewer/src/test/chat.spec.ts](../apps/viewer/src/test/chat.spec.ts:89).
 
 ```ts
-// apps/viewer/src/test/chat.spec.ts lines 99-117
+// apps/viewer/src/test/chat.spec.ts lines 99-117 (condensed)
 const { sessionId, messages, input, resultId } = await (await request.post(`/api/v1/typebots/${publicId}/startChat`, { data: { isOnlyRegistering: false } })).json(); // real API call
 expect(resultId).toBeDefined(); // live chat creates result
 const result = await prisma.result.findUnique({ where: { id: resultId } }); // database verification
-expect(result).toBeDefined();
+expect(result).toBeDefined(); // caveat: findUnique returns null on a miss, and null is "defined", so this line cannot fail
 ```
 
 ### Why This Pattern Matters
@@ -644,7 +644,7 @@ The app depends on more than Next.js. Local infra makes database, object storage
 
 ### What Junior Developers Might Miss
 
-`.env.dev.example` must match these service ports and credentials [ .env.dev.example](../.env.dev.example:3).
+`.env.dev.example` must match these service ports and credentials. Note: that file is **not in this study snapshot** (the import's root `.gitignore` drops `.env*` files except `.env.example`, line 41). Read it in the upstream repo, where the local-install guide also tells you to copy it (`apps/docs/contribute/guides/local-installation.mdx:27`).
 
 ### What Mid-Level/Senior Engineers Should Notice
 

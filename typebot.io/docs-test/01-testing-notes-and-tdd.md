@@ -4,7 +4,7 @@
 
 Typebot has a healthy mix of low-level package tests and higher-level viewer runtime tests. The strongest testing areas are public chat execution, SSRF protection, runtime bot behavior, and a handful of package-level utilities. The areas that look most worth improving are builder editor state, autosave/conflict behavior, publish warnings, UI permissions, and full-stack draft-to-public boundaries.
 
-This document is not a generic testing lecture. It connects testing strategy to this repo's actual structure: Bun/Nx, Vitest-style package tests, Playwright viewer tests, Prisma-backed fixtures, ORPC handlers, and the builder/editor/provider architecture.
+This document is not a generic testing lecture. It connects testing strategy to this repo's actual structure: Bun/Nx, two unit-test runners (`bun test` for most packages, Vitest for three), Playwright viewer tests, Prisma-backed fixtures, ORPC handlers, and the builder/editor/provider architecture.
 
 ## Current Testing Shape
 
@@ -23,11 +23,13 @@ export default defineConfig({
 });
 ```
 
-What this means:
+What this means, and what it does **not** cover:
 
-- Package tests are intentionally scoped.
-- The root runner can coordinate package tests through shared setup.
-- You should avoid inventing new test runners when a package already fits this pattern.
+- Only three packages actually have a `vitest.config.*` for this glob to find: `packages/spaces`, `packages/services/feature-flags` (both `@effect/vitest`) and `packages/whatsapp` (plain `vitest`). Their Nx `test` targets use `@nx/vitest:test` (e.g. `packages/spaces/package.json:28-29`).
+- The **majority** of unit tests run on Bun's built-in runner, not Vitest. 11 of the 14 `*.test.ts` files import from `"bun:test"`, including both SSRF suites in `packages/lib/src/ssrf/`, `safeKy.test.ts`, `computeResultTranscript.test.ts`, the rich-text converters and `suppressedEmails.test.ts`. Their packages declare `"test": "bun test"` (`packages/lib/package.json:15`, `packages/bot-engine/package.json:15`, `packages/rich-text/package.json:20`, `packages/emails/package.json:7`, `packages/results/package.json:7`). The root Vitest config never sees them.
+- Practical rule: **copy the runner of the package you are in.** A new test in `packages/lib` imports from `bun:test`; a new test in `packages/spaces` uses `@effect/vitest`. Mixing them in one package is the "inventing a new runner" mistake.
+
+**Check:** before writing a test, open the target package's `package.json` and name its `test` script or Nx executor out loud. If you can't, you are not ready to write the test.
 
 ### Viewer Playwright Setup
 
@@ -93,9 +95,11 @@ Senior lesson: allowlists are tested not just for what they allow, but for what 
 
 ### 2. Runtime Flow Coverage
 
-The chat API test exercises preview and published bot execution. It imports typebot fixtures, starts chats through real API endpoints, continues sessions, asserts returned messages/input, and verifies that live chat creates a persisted result [../apps/viewer/src/test/chat.spec.ts](../apps/viewer/src/test/chat.spec.ts:35).
+The chat API test exercises preview and published bot execution. It imports typebot fixtures, starts chats through real API endpoints, continues sessions, asserts returned messages/input, and *intends* to verify that live chat creates a persisted result [../apps/viewer/src/test/chat.spec.ts](../apps/viewer/src/test/chat.spec.ts:35). Read that last assertion carefully (caveat below); it is weaker than it looks.
 
 This is valuable because public chat is the product's runtime core. A unit test of one function would not prove that routing, schemas, session creation, result persistence, and response shape work together.
+
+**Caveat: a vacuous assertion.** The persistence check is `const result = await prisma.result.findUnique({ where: { id: resultId } }); expect(result).toBeDefined();` (`apps/viewer/src/test/chat.spec.ts:110-115`). `findUnique` returns `null` when no row exists, and `null` *is* defined, so this line passes whether or not the result was persisted. The test still proves `resultId` came back in the response (`:109`), but not that the row exists. Fix: `expect(result).not.toBeNull()` (or assert a field such as `result?.typebotId`). This is a good first PR and a good interview story about reading assertions, not just test names.
 
 ### 3. Regression Tests Around Specific Bugs
 
@@ -222,7 +226,7 @@ Use Playwright `request` tests when you need the actual HTTP route, ORPC adapter
 - SSRF behavior through actual blocks.
 - Result creation.
 
-Example model: the public chat test starts a live chat and verifies `resultId` exists and is found in Prisma [../apps/viewer/src/test/chat.spec.ts](../apps/viewer/src/test/chat.spec.ts:89).
+Example model: the public chat test starts a live chat and verifies `resultId` exists, then looks it up in Prisma [../apps/viewer/src/test/chat.spec.ts](../apps/viewer/src/test/chat.spec.ts:89). See the `toBeDefined()`-on-`null` caveat above: copy the shape, tighten the assertion.
 
 ### Use A Browser Playwright Test When
 
@@ -248,11 +252,16 @@ Where to test: handler-level test around `handleUpdateTypebot`.
 Test plan:
 
 1. Create a typebot row with `updatedAt` set to now.
-2. Call `handleUpdateTypebot` with `typebot.updatedAt` older than the database value by more than the conflict margin.
+2. Call `handleUpdateTypebot` with `typebot.updatedAt` older than the database value by more than the conflict margin. The margin is `conflictMarginMs = 5 * 1000` (`apps/builder/src/features/typebot/api/handleUpdateTypebot.ts:111`); the comparison is `existing.updatedAt > client.updatedAt + 5s` (`:112-117`).
 3. Use `overwrite: false`.
-4. Expect an ORPC conflict error.
+4. Expect `ORPCError("CONFLICT")` with message "Found newer version of the typebot in database" (`:118-120`).
 5. Repeat with `overwrite: true`.
 6. Expect update to proceed.
+7. **Boundary cases a senior adds:** client `updatedAt` exactly 5s behind (no conflict, because the check is strict `>`), and client `updatedAt` **omitted**. `updatedAt` is part of a `.partial()` pick (`:23-43`, `:51-54`) and the guard starts with `typebot.updatedAt &&` (`:113`), so a client that leaves it out skips conflict detection entirely. Decide whether that is intended (API clients) or a gap, and write the test that documents the decision.
+
+**Check:** you end with at least four cases (stale → CONFLICT; stale + overwrite → updated; within margin → updated; missing `updatedAt` → updated and documented), each asserting the DB row afterwards, not just the thrown or returned value.
+
+Related contract smell to note in the same PR: `riskLevel` is in `typebotUpdateSchemaPick` (`:39`), so the input schema *accepts* it, but the `prisma.typebot.update` `data` block (`:154-199`) never writes it. That is safe (users can't lower their own fraud score), but the API silently drops a field it advertises. A test asserting `riskLevel` is unchanged after an update locks the safe behavior in.
 
 Why this level is right:
 
@@ -276,8 +285,12 @@ Test plan:
 1. Create a free workspace.
 2. Create a typebot with a file input block.
 3. Call `handlePublishTypebot`.
-4. Expect BAD_REQUEST.
+4. Expect `ORPCError("BAD_REQUEST")` with "File upload blocks can't be published on the free plan" (`apps/builder/src/features/typebot/api/handlePublishTypebot.ts:82-91`).
 5. Assert no public typebot is created or updated.
+
+Order matters for the fixture: the access check (`:76-80`, `NOT_FOUND`) runs first, then the file-upload plan check, then the risk check (`:93-104`, `FORBIDDEN` when `riskLevel > 80` on an unverified workspace). A fixture that accidentally trips an earlier guard will "pass" for the wrong reason.
+
+**Check:** your test fails if you delete lines 88-91 of the handler, and still passes if you delete the risk-check block. That proves it is pinned to the rule it names.
 
 Why this matters:
 
@@ -454,7 +467,8 @@ Add focused tests for:
 
 - `handleUpdateTypebot` stale update conflict.
 - `handlePublishTypebot` file upload free-plan restriction.
-- Session expiry in `handleContinueChat`.
+- Session expiry in `handleContinueChat`: expiry is `session.updatedAt + state.expiryTimeout < Date.now()` and surfaces as `ORPCError("NOT_FOUND", "Session expired. You need to start a new session.")` (`packages/bot-engine/src/api/handleContinueChat.ts:50-58`). That is the same error code as a missing session (`:39-43`), so assert on the message, and control the clock rather than sleeping.
+- Tighten `chat.spec.ts:115` from `toBeDefined()` to `not.toBeNull()` (see the caveat above).
 
 ### Phase 2: Protect New Training Stories
 
