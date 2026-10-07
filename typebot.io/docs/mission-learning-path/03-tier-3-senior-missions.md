@@ -53,12 +53,13 @@ if (typebot.updatedAt && existingTypebot.updatedAt.getTime() > typebot.updatedAt
 ```ts
 // lines 99-117
 const { sessionId, messages, input, resultId } = await (await request.post(`/api/v1/typebots/${publicId}/startChat`, { data: { isOnlyRegistering: false } })).json(); // exercise public route
-expect(resultId).toBeDefined(); // proves live chat creates a result
-const result = await prisma.result.findUnique({ where: { id: resultId } }); // verifies persistence
-expect(result).toBeDefined();
+expect(resultId).toBeDefined(); // proves the response carries a result ID
+const result = await prisma.result.findUnique({ where: { id: resultId } }); // null when no row exists
+expect(result).toBeDefined(); // null is "defined": this line can never fail
 ```
 
-**The Aha Moment:** A good test proves the user-visible behavior and the persistence side effect.
+**The Aha Moment:** A good test proves the user-visible behavior and the persistence side effect, and this one only *looks* like it does. The bug to inject first is already here: delete the result write and the test still passes, because `findUnique` returns `null` and `toBeDefined()` accepts `null` (`apps/viewer/src/test/chat.spec.ts:110-115`). Your first fix is `expect(result).not.toBeNull()`.
+**Check:** for each of your five bug tests, name the one-line production change that would make it fail. If you can't name one, the test has the same flaw as line 115.
 **Socratic Checkpoint:** 1. Which bug would a missing `resultId` indicate? 2. How would you test expired session? 3. How would you test public origin rejection? 4. How would you test invalid email loop? 5. How would you avoid brittle message text? How to self-grade: strong answers include API request, assertion, and persistence check.
 **Connects To:** Mission 23.
 

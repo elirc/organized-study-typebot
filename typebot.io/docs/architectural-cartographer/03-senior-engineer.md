@@ -46,7 +46,7 @@ const updateTypebot = authenticatedProcedure // protected boundary
   .handler(handleUpdateTypebot);
 ```
 
-Finding 2: Runtime chat uses origin checks after starting state [packages/bot-engine/src/api/handleStartChat.ts](../../packages/bot-engine/src/api/handleStartChat.ts:99) and before continuing state [packages/bot-engine/src/api/handleContinueChat.ts](../../packages/bot-engine/src/api/handleContinueChat.ts:45). If this ever moves later, the app could do work before rejecting disallowed origins.
+Finding 2: Runtime chat uses origin checks after starting state [packages/bot-engine/src/api/handleStartChat.ts](../../packages/bot-engine/src/api/handleStartChat.ts:99) and before continuing state [packages/bot-engine/src/api/handleContinueChat.ts](../../packages/bot-engine/src/api/handleContinueChat.ts:45). Read the order in `handleStartChat` closely: `await startSession(...)` runs at lines 84-97 (inside `withSessionStore`, opened at :72) and `assertOriginIsAllowed` only at 99-102, because `allowedOrigins` comes from the *new* session state. So the bot has already been loaded and run up to its first input before a disallowed origin is rejected. Any server-side blocks before that first input have already executed. Nothing is persisted yet (`saveStateToDatabase` comes after, :104 onward), but the work and its external side effects have happened. Continue is stricter: the origin check (:44-47) runs before the expiry check and before the flow resumes. A senior follow-up: can the allowed origins be read from the published typebot's settings *before* `startSession`? Write that as a test first (disallowed origin + a typebot whose first block is a server-side HTTP request; assert the request is never made).
 
 Finding 3: Public chat filters potentially sensitive logs in live mode [packages/bot-engine/src/api/handleStartChat.ts](../../packages/bot-engine/src/api/handleStartChat.ts:148) [packages/bot-engine/src/api/handleContinueChat.ts](../../packages/bot-engine/src/api/handleContinueChat.ts:119). A new endpoint returning logs should use the same filter.
 
@@ -67,19 +67,19 @@ Risks: explicit casting in `TypebotProvider` and `startSession` marks places whe
 
 ## Testing Assessment
 
-The inspected strongest test is `apps/viewer/src/test/chat.spec.ts`, which imports typebot fixtures, starts preview/live chats, asserts messages/inputs, and confirms result creation [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:35) [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:89). The risky under-tested area from inspection is editor autosave conflict behavior because it combines React Query mutation, local undo state, `updatedAt` conflict windows, and UI toasts [apps/builder/src/features/editor/providers/TypebotProvider.tsx](../../apps/builder/src/features/editor/providers/TypebotProvider.tsx:127) [apps/builder/src/features/typebot/api/handleUpdateTypebot.ts](../../apps/builder/src/features/typebot/api/handleUpdateTypebot.ts:111).
+The inspected strongest test is `apps/viewer/src/test/chat.spec.ts`, which imports typebot fixtures, starts preview/live chats, asserts messages/inputs, and checks that a `resultId` is returned [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:35) [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:89). It does **not** actually confirm the row exists. Line 115 is `expect(result).toBeDefined()`, and `prisma.result.findUnique` returns `null` on a miss; `null` is defined, so the assertion always passes. `not.toBeNull()` would make it real. The risky under-tested area from inspection is editor autosave conflict behavior because it combines React Query mutation, local undo state, `updatedAt` conflict windows, and UI toasts [apps/builder/src/features/editor/providers/TypebotProvider.tsx](../../apps/builder/src/features/editor/providers/TypebotProvider.tsx:127) [apps/builder/src/features/typebot/api/handleUpdateTypebot.ts](../../apps/builder/src/features/typebot/api/handleUpdateTypebot.ts:111).
 
 Complete runnable test proposal:
 
 ```ts
-// Suggested location: apps/builder/src/features/typebot/api/handleUpdateTypebot.spec.ts
+// Suggested location: apps/builder/src/features/typebot/api/handleUpdateTypebot.test.ts
 // Goal: when DB updatedAt is newer than client updatedAt + conflictMarginMs,
 // handleUpdateTypebot should throw ORPCError("CONFLICT") unless overwrite is true.
 // This directly protects the behavior implemented at
 // apps/builder/src/features/typebot/api/handleUpdateTypebot.ts lines 111-120.
 ```
 
-This file does not currently exist in the inspected paths, so adding it would require following the repo's Bun/Nx test target for builder [apps/builder/package.json](../../apps/builder/package.json:33).
+This file does not currently exist, so adding it means following the builder's Nx `test` target, which runs `bun test` in `apps/builder` [apps/builder/package.json](../../apps/builder/package.json:33). Match the existing builder unit test (`apps/builder/src/features/blocks/integrations/httpRequest/helpers/computeDeepKeysMappingSuggestionList.test.ts`, `import ... from "bun:test"`) and use `.test.ts`: `.spec.ts` is the Playwright convention in `apps/viewer/src/test`. The handler reads Prisma directly, so either mock `@typebot.io/prisma` or decide explicitly that this belongs in a DB-backed suite. Also cover the case where the client omits `updatedAt`: the guard at line 113 starts with `typebot.updatedAt &&`, so conflict detection is skipped entirely.
 
 ## Bug Injection Exercise
 
@@ -93,6 +93,8 @@ Do not modify production code. Reproduce by tests or local actions.
 
 ## Git History Learning Exercise
 
+The commit subjects below are **illustrative, not real**. This study snapshot has no upstream history (it is a single import commit), so they could not be looked up. Treat each as "if a commit like this existed, what would it tell you?", then confirm against the real `baptisteArno/typebot.io` history before quoting any of them.
+
 1. `feat(builder): add autosave conflict detection for typebot updates` implies the team had or anticipated multi-editor overwrite risk; inspect update conflict lines [apps/builder/src/features/typebot/api/handleUpdateTypebot.ts](../../apps/builder/src/features/typebot/api/handleUpdateTypebot.ts:111).
 2. `refactor(viewer): move chat API to ORPC router` implies a route-contract consolidation; inspect viewer adapter/router [apps/viewer/src/app/api/[[...rest]]/route.ts](../../apps/viewer/src/app/api/[[...rest]]/route.ts:23).
 3. `perf(graph): debounce graph position propagation` implies canvas movement previously caused too many updates; inspect debounced graph position [apps/builder/src/features/graph/components/Graph.tsx](../../apps/builder/src/features/graph/components/Graph.tsx:128).
@@ -103,7 +105,7 @@ Do not modify production code. Reproduce by tests or local actions.
 
 - Extract smaller hooks from `TypebotProvider`: medium effort, high impact. Split fetching, save/conflict, undo, publish-status calculation, and action composition [apps/builder/src/features/editor/providers/TypebotProvider.tsx](../../apps/builder/src/features/editor/providers/TypebotProvider.tsx:93).
 - Add focused tests for typebot update conflicts and publish plan guards: low-medium effort, high impact [apps/builder/src/features/typebot/api/handleUpdateTypebot.ts](../../apps/builder/src/features/typebot/api/handleUpdateTypebot.ts:111) [apps/builder/src/features/typebot/api/handlePublishTypebot.ts](../../apps/builder/src/features/typebot/api/handlePublishTypebot.ts:82).
-- Create a local seed script or documented fixture import path for product-owner learning: low effort, medium impact. Current root scripts do not expose one [package.json](../../package.json:21).
+- Create a local seed script or documented fixture import path for product-owner learning: low effort, medium impact. Current root scripts do not expose one [package.json](../../package.json:29).
 - Reduce explicit casts around typebot state/session conversion: medium effort, medium impact [apps/builder/src/features/editor/providers/TypebotProvider.tsx](../../apps/builder/src/features/editor/providers/TypebotProvider.tsx:158) [packages/bot-engine/src/startSession.ts](../../packages/bot-engine/src/startSession.ts:539).
 - Add performance measurement around graph autosave/equality for very large typebots: medium effort, medium impact [apps/builder/src/features/editor/hooks/useUndo.ts](../../apps/builder/src/features/editor/hooks/useUndo.ts:86).
 

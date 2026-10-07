@@ -2,7 +2,7 @@
 
 ## Doc 1: Junior Onboarding Guide
 
-Start with the root scripts and env files. Bun and Nx are the operational center [package.json](../../package.json:1). Use `.env.dev.example` for local URLs and secrets [ .env.dev.example](../../.env.dev.example:1). Use Docker Compose for PostgreSQL, MinIO, Redis, and Grafana [docker-compose.dev.yml](../../docker-compose.dev.yml:1).
+Start with the root scripts and env files. Bun and Nx are the operational center [package.json](../../package.json:1). Use `.env.dev.example` for local URLs and secrets [ .env.dev.example](../../.env.dev.example:1). Snapshot note: `.env.dev.example` is not in this study snapshot: the import's root `.gitignore` drops `.env*` files except `.env.example`. Read it in the upstream repo; `apps/docs/contribute/guides/local-installation.mdx:27` is the in-snapshot instruction to copy it. Use Docker Compose for PostgreSQL, MinIO, Redis, and Grafana [docker-compose.dev.yml](../../docker-compose.dev.yml:1).
 
 First reading path: `_app` provider tree [apps/builder/src/pages/_app.tsx](../../apps/builder/src/pages/_app.tsx:57), edit page shell [apps/builder/src/pages/typebots/[typebotId]/edit.tsx](../../apps/builder/src/pages/typebots/[typebotId]/edit.tsx:1), `EditorPage` composition [apps/builder/src/features/editor/components/EditorPage.tsx](../../apps/builder/src/features/editor/components/EditorPage.tsx:30), `TypebotProvider` state [apps/builder/src/features/editor/providers/TypebotProvider.tsx](../../apps/builder/src/features/editor/providers/TypebotProvider.tsx:93), and Prisma nouns [packages/prisma/postgresql/schema.prisma](../../packages/prisma/postgresql/schema.prisma:205).
 

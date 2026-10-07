@@ -2,7 +2,7 @@
 
 ## First-Pass Mental Model
 
-Typebot is an Nx/Bun monorepo where the builder app edits chatbot flows, the viewer app runs published bots, shared packages define domain schemas and runtime behavior, Prisma persists users/workspaces/typebots/results/sessions, and ORPC connects frontend queries to typed backend handlers. The root workspace uses Bun `1.3.9`, Node `24.x`, Nx scripts, and a postinstall that compiles env code and generates Prisma client code [package.json](../../package.json:1) [package.json](../../package.json:21).
+Typebot is an Nx/Bun monorepo where the builder app edits chatbot flows, the viewer app runs published bots, shared packages define domain schemas and runtime behavior, Prisma persists users/workspaces/typebots/results/sessions, and ORPC connects frontend queries to typed backend handlers. The root workspace uses Bun `1.3.9`, Node `24.x`, Nx scripts, and a postinstall that compiles env code and generates Prisma client code [package.json](../../package.json:1) [package.json](../../package.json:29).
 
 ## Important Discoveries
 

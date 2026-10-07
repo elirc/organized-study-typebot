@@ -4,10 +4,10 @@ These workflow references are for active work in this repo.
 
 ## Doc 1: Junior Onboarding Checklist
 
-- Install with Bun and let postinstall generate env/Prisma artifacts [package.json](../../package.json:21).
-- Copy `.env.dev.example` and verify builder/viewer/database URLs [ .env.dev.example](../../.env.dev.example:1).
+- Install with Bun and let postinstall generate env/Prisma artifacts [package.json](../../package.json:29).
+- Copy `.env.dev.example` and verify builder/viewer/database URLs [ .env.dev.example](../../.env.dev.example:1). Snapshot note: `.env.dev.example` is not in this study snapshot: the import's root `.gitignore` drops `.env*` files except `.env.example`. Read it in the upstream repo; `apps/docs/contribute/guides/local-installation.mdx:27` is the in-snapshot instruction to copy it.
 - Start Docker services for PostgreSQL, MinIO, Redis, and Grafana [docker-compose.dev.yml](../../docker-compose.dev.yml:1).
-- Run the app through Nx scripts, not raw `tsc` [package.json](../../package.json:21).
+- Run the app through Nx scripts, not raw `tsc` [package.json](../../package.json:29).
 - First PR checklist: identify owner folder, add/update schema if crossing a boundary, wire ORPC route if backend, use existing provider/store state, add focused test.
 
 ## Doc 2: Architecture Guide for New Engineers

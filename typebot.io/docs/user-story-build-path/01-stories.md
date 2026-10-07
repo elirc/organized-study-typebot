@@ -39,7 +39,8 @@
 2. Add a prop or conditional link to the viewer not-found/error component.
 3. Keep the existing `RootPage` branch unchanged.
 **Tips:**
-- The viewer App component already receives `dashboardUrl` [apps/viewer/src/pages/[[...publicId]].tsx](../../apps/viewer/src/pages/[[...publicId]].tsx:266).
+- The viewer App component already receives `dashboardUrl` [apps/viewer/src/pages/[[...publicId]].tsx](../../apps/viewer/src/pages/[[...publicId]].tsx:266), but read where it comes from: `getServerSideProps` sets it **only** on the early return for the bare viewer root (`pathname === "/"`, lines 51-57), and `App` then short-circuits to `RootPage` (line 279). On the error path (`errorCode`, lines 280-291) and the `NotFoundPage` path (line 292) it is always `undefined`. Also note that a missing or suspended bot never reaches `App` at all, because it returns `notFound: true` (lines 67-75). So "only when a dashboard URL is available" means you must first decide where the error-path URL comes from (for example the same `NEXTAUTH_URL` expression at line 56).
+**Check:** before coding, write down which of the four render branches (`RootPage`, `ErrorPage`, `NotFoundPage`, Next.js 404) your link can appear on, and the line that proves each.
 - Do not touch public ID lookup logic for this story.
 - Keep UI simple; this is a recovery affordance.
 **What Could Go Wrong:**

@@ -2,7 +2,7 @@
 
 ## Setup And Run
 
-This repo uses Bun workspaces, Nx targets, Node `24.x`, and a postinstall that compiles env code and generates Prisma artifacts [package.json](../../package.json:1) [package.json](../../package.json:21). The reconstructed local path is:
+This repo uses Bun workspaces (`packageManager: bun@1.3.9`, `package.json:67`), Nx targets, Node `24.x` (`:69`), and a postinstall that compiles env code and generates Prisma artifacts [package.json](../../package.json:1) [package.json](../../package.json:29). The reconstructed local path is below. It was inferred from the scripts and the contributor guide; none of it was run while these docs were written:
 
 ```bash
 bun install
@@ -12,9 +12,9 @@ bunx nx db:push prisma
 bun run dev
 ```
 
-Why these commands: `.env.dev.example` points the builder to `http://localhost:3000`, the viewer to `http://localhost:3001`, PostgreSQL to localhost, MinIO to localhost, and PartyKit to localhost [ .env.dev.example](../../.env.dev.example:1). Docker Compose starts PostgreSQL, MinIO, Redis, and Grafana [docker-compose.dev.yml](../../docker-compose.dev.yml:1). The root dev script runs Nx dev/watch targets for builder, viewer, and workflows [package.json](../../package.json:21). The Prisma package exposes `db:generate`, `db:push`, migrations, and reset scripts [packages/prisma/package.json](../../packages/prisma/package.json:21).
+Why these commands: `.env.dev.example` points the builder to `http://localhost:3000`, the viewer to `http://localhost:3001`, PostgreSQL to localhost, MinIO to localhost, and PartyKit to localhost [ .env.dev.example](../../.env.dev.example:1). (Snapshot note: `.env.dev.example` is not in this study snapshot: the import's root `.gitignore` drops `.env*` files except `.env.example`. Read it in the upstream repo; `apps/docs/contribute/guides/local-installation.mdx:27` is the in-snapshot instruction to copy it. The URLs above were recorded from the upstream file and could not be re-checked here.) Docker Compose starts PostgreSQL (`typebot-db`), MinIO plus a one-shot `createbuckets` job, Redis, and Grafana [docker-compose.dev.yml](../../docker-compose.dev.yml:1). `start-docker-compose-dev` is `docker compose -f docker-compose.dev.yml up` with **no `-d`** (`package.json:38`), so it holds the terminal: run it in its own terminal (or add `-d` yourself) before `db:push` and `dev`. The root dev script runs Nx dev/watch targets for builder, viewer, and workflows [package.json](../../package.json:29). The Prisma package exposes `db:generate`, `db:push`, migrations, and reset scripts [packages/prisma/package.json](../../packages/prisma/package.json:21).
 
-Seed data: I found test database helpers and imports in Playwright tests, but no single documented "seed local dev data" command in the root scripts [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:14) [package.json](../../package.json:21). For first learning, create data through the builder UI after login, or adapt test import helpers only in a disposable database.
+Seed data: I found test database helpers and imports in Playwright tests, but no single documented "seed local dev data" command in the root scripts [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:14) [package.json](../../package.json:29). For first learning, create data through the builder UI after login, or adapt test import helpers only in a disposable database.
 
 ## Folder Orientation
 

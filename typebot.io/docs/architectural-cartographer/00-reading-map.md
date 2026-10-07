@@ -7,7 +7,7 @@ Typebot is a visual chatbot factory: the builder app lets a workspace user assem
 ## Top 10 Files To Read In Order
 
 1. `package.json`  
-Why now: establishes Bun, Nx, workspace scripts, postinstall, and dev command. Understand workspace scripts before reading app internals [package.json](../../package.json:1) [package.json](../../package.json:21). Explain after reading: how to install, generate Prisma, and run builder/viewer/workflows.
+Why now: establishes Bun, Nx, workspace scripts, postinstall, and dev command. Understand workspace scripts before reading app internals [package.json](../../package.json:1) [package.json](../../package.json:29). Explain after reading: how to install, generate Prisma, and run builder/viewer/workflows.
 
 2. `apps/builder/src/pages/_app.tsx`  
 Why now: shows the builder's global runtime shell. Understand provider order before tracing UI state [apps/builder/src/pages/_app.tsx](../../apps/builder/src/pages/_app.tsx:57). Explain after reading: why React Query, NextAuth, user, typebot, and workspace providers wrap every page.
@@ -54,8 +54,8 @@ Why now: makes the durable domain visible: users, workspaces, typebots, public t
 6. Can I explain where bearer auth enters viewer API context [apps/viewer/src/app/api/[[...rest]]/route.ts](../../apps/viewer/src/app/api/[[...rest]]/route.ts:93)?
 7. Can I locate the chat start route [packages/bot-engine/src/api/router.ts](../../packages/bot-engine/src/api/router.ts:69)?
 8. Can I locate the chat session table [packages/prisma/postgresql/schema.prisma](../../packages/prisma/postgresql/schema.prisma:418)?
-9. Can I find the e2e test that proves public chat creates a result [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:89)?
-10. Can I name the local setup files [package.json](../../package.json:21) [.env.dev.example](../../.env.dev.example:1) [docker-compose.dev.yml](../../docker-compose.dev.yml:1)?
+9. Can I find the e2e test that is meant to prove public chat creates a result [apps/viewer/src/test/chat.spec.ts](../../apps/viewer/src/test/chat.spec.ts:89), and explain why its persistence assertion at line 115 (`expect(result).toBeDefined()` on a `findUnique` that returns `null` on a miss) cannot fail?
+10. Can I name the local setup files [package.json](../../package.json:29) [.env.dev.example](../../.env.dev.example:1) (absent from this snapshot, see the junior guide's setup note) [docker-compose.dev.yml](../../docker-compose.dev.yml:1)?
 
 ## Red Flags Checklist
 

@@ -13,6 +13,7 @@
 <TolgeeProvider tolgee={ssrTolgee}> // translation context
   <NuqsAdapter> // URL query-state context
     <ThemeProvider attribute="class"> // theme class on DOM
+     <TooltipProvider> // tooltip context (line 66)
       <QueryClientProvider client={queryClient}> // server-state cache
         <SessionProvider session={pageProps.session}> // auth session
           <UserProvider> // current user abstraction
@@ -21,7 +22,7 @@
                 <Component {...pageProps} /> // page finally runs here
 ```
 
-**The Aha Moment:** Most builder pages are not standalone; they assume this provider stack exists.
+**The Aha Moment:** Most builder pages are not standalone; they assume this provider stack exists. Notice too that `TypebotProvider` wraps *every* page, including ones where `router.query.typebotId` is `undefined` (line 55), so the provider has to behave sensibly with no bot. And `ToastProvider` is a sibling of `QueryClientProvider` (lines 80-82), not inside it, which is why toasts survive the page re-rendering.
 **Socratic Checkpoint:** 1. Which provider gives ORPC/TanStack Query cache? 2. Which provider gives auth? 3. Why is `typebotId` read from the router? 4. Why are toasts outside the page component? 5. What breaks if `TypebotProvider` is removed? How to self-grade: strong answers cite lines 55-79, name the provider, and describe one hook that would lose context.
 **Connects To:** Mission 2 because folder ownership makes more sense after the app shell; Mission 9 because state ownership starts here.
 
@@ -31,7 +32,7 @@
 **Goal:** Separate app folders from shared package folders.
 **The Concept:** The repo is a chatbot factory campus: `apps` are buildings where users enter, `packages` are shared machines used by multiple buildings.
 **Design Intent Before You Read the Code:** Builder and viewer are Next apps; bot-engine, typebot, chat-api, chat-session, prisma, and UI are shared packages. Cross-package imports are normal in this monorepo.
-**Find It In The Code:** Read root scripts [package.json](../../package.json:21), builder deps [apps/builder/package.json](../../apps/builder/package.json:46), viewer deps [apps/viewer/package.json](../../apps/viewer/package.json:49), and Prisma scripts [packages/prisma/package.json](../../packages/prisma/package.json:21).
+**Find It In The Code:** Read root scripts [package.json](../../package.json:29), builder deps [apps/builder/package.json](../../apps/builder/package.json:46), viewer deps [apps/viewer/package.json](../../apps/viewer/package.json:49), and Prisma scripts [packages/prisma/package.json](../../packages/prisma/package.json:21).
 
 ```json
 // package.json lines 21-24
